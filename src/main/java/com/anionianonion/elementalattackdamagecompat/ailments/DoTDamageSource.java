@@ -14,6 +14,10 @@ public class DoTDamageSource extends DamageSource {
         super(typeHolder, directEntity, attacker, damageSourcePosition);
     }
 
+    public DoTDamageSource(Holder<DamageType> typeHolder, @Nullable Entity attacker) {
+        super(typeHolder, null, attacker, null);
+    }
+
     public DoTDamageSource(Holder<DamageType> typeHolder) {
         super(typeHolder);
     }

@@ -1,6 +1,7 @@
 package com.anionianonion.elementalattackdamagecompat.ailments;
 
 import com.anionianonion.elementalattackdamagecompat.util.ModUtils;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.*;
@@ -12,6 +13,7 @@ public class AilmentInstance {
     /// and the strongest and total damages/strengths for those effects.
 
     public final AilmentEffect effect;
+    public Entity attackerOrCaster;
 
     public float damage;
     public float effectStrength;
@@ -25,7 +27,7 @@ public class AilmentInstance {
     private float strongestEffectStrength;
 
     //Duration
-    private int durationInTicks;
+    private int remainingDurationInTicks;
     private int tickFrequencyCounter;
     private int frequency = 20;
 
@@ -38,13 +40,13 @@ public class AilmentInstance {
     public static class StackEntry {
         public final float damage;
         public final float effectStrength;
-        public int durationTicks;
+        public int remainingDurationInTicks;
         public final Object payload; // <--- NEW
 
         public StackEntry(float dmg, float str, int dur, Object payload) {
             this.damage = dmg;
             this.effectStrength = str;
-            this.durationTicks = dur;
+            this.remainingDurationInTicks = dur;
             this.payload = payload;
         }
 
@@ -56,7 +58,7 @@ public class AilmentInstance {
         //DO NOT SET VALUES OF TOTAL STRENGTH AND DAMAGE HERE, BECAUSE IT WILL BE HANDLED BY THIS CLASS'S ADD STACK
         this.damage = dmg;
         this.effectStrength = strength;
-        this.durationInTicks = durationTicks;
+        this.remainingDurationInTicks = durationTicks;
         this.maxStacks = effect.getDefaultMaxStacks();
         if(effect instanceof DamagingAilmentEffect damagingAilmentEffect) {
             this.frequency = damagingAilmentEffect.getFrequencyInTicks();
@@ -107,16 +109,16 @@ public class AilmentInstance {
             this.strongestEffectStrength = strongestEffectStrength;
         }
 
-    //Duration Functinos
-    public int getDuration() {
-        return this.durationInTicks;
+    //Duration Functions
+    public int getRemainingDurationInTicks() {
+        return this.remainingDurationInTicks;
     }
     public void refresh(int newDuration) {
-        this.durationInTicks = newDuration;
+        this.remainingDurationInTicks = newDuration;
     }
     public boolean tickDown() {
-        this.durationInTicks--;
-        return this.durationInTicks <= 0;
+        this.remainingDurationInTicks--;
+        return this.remainingDurationInTicks <= 0;
     }
 
     public void tickEffect(LivingEntity livingDefender) {
@@ -127,8 +129,8 @@ public class AilmentInstance {
         var iterator = this.stacks.iterator();
         while(iterator.hasNext()) {
             var stackEntry = iterator.next();
-            stackEntry.durationTicks--;
-            if(stackEntry.durationTicks <= 0) {
+            stackEntry.remainingDurationInTicks--;
+            if(stackEntry.remainingDurationInTicks <= 0) {
 
                 onStackExpire(defender, stackEntry);
 
@@ -182,7 +184,9 @@ public class AilmentInstance {
                             .orElse(null);
                 }
 
-                if(weakestStack != null) {
+                if(weakestStack != null && (
+                        (dmg > weakestStack.damage && ailmentStackingModes.contains(AilmentStackingMode.STACKING_THEN_STRONGEST_DAMAGE)) ||
+                                (strength > weakestStack.effectStrength && ailmentStackingModes.contains(AilmentStackingMode.STACKING_THEN_STRONGEST_INTENSITY)))) {
                     onStackExpire(defender, weakestStack);
 
                     this.totalDamage -= weakestStack.damage;
@@ -198,7 +202,8 @@ public class AilmentInstance {
         }
 
         //now we can add it.
-        if(ailmentStackingModes.contains(AilmentStackingMode.STACKING_THEN_STRONGEST_INTENSITY) || ailmentStackingModes.contains(AilmentStackingMode.STACKING_THEN_STRONGEST_DAMAGE)) {
+        if(this.stacks.size() < this.maxStacks &&
+                (ailmentStackingModes.contains(AilmentStackingMode.STACKING_THEN_STRONGEST_INTENSITY) || ailmentStackingModes.contains(AilmentStackingMode.STACKING_THEN_STRONGEST_DAMAGE))) {
             this.stacks.addLast(new StackEntry(dmg, strength, duration, payload));
 
             this.effectStrength = strength;
@@ -212,12 +217,13 @@ public class AilmentInstance {
         }
 
         if(ailmentStackingModes.contains(AilmentStackingMode.REFRESH_DURATION)){
+
             //we must remember to refresh duration for this mode even when stacks isn't max
             //use the old damage value to *refresh*, and not the new one.
             int newDuration = ModUtils.getDurationInTicks(this.effect, this.damage, defender, livingAttacker);
 
             for(StackEntry stackEntry : this.stacks) {
-                stackEntry.durationTicks = newDuration;
+                stackEntry.remainingDurationInTicks = newDuration;
             }
 
             refresh(newDuration);

@@ -8,9 +8,11 @@ import com.anionianonion.elementalattackdamagecompat.datagen.DataGenerators;
 import com.anionianonion.elementalattackdamagecompat.enchants.ModEnchantments;
 import com.anionianonion.elementalattackdamagecompat.events.ApotheosisEvents;
 import com.anionianonion.elementalattackdamagecompat.items.ModItems;
+import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchantmentsDatapackHandler;
 import com.anionianonion.elementalattackdamagecompat.util.EADC_DefaultSystemInitializer;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.EntityAttributeModificationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -28,12 +30,10 @@ import java.util.stream.Collectors;
 @Mod(ElementalAttackDamageCompatMod.MOD_ID)
 public class ElementalAttackDamageCompatMod {
 
-    //todo: finish ailment system
-    //todo: let pseudo-enchants count as enchants within Smithing Table.
-
     public static final String MOD_ID = "elementalattackdamagecompat";
     public static final Logger LOGGER = LogUtils.getLogger();
     public static boolean IS_RANDOM_DAMAGE_MOD_ENABLED, IS_APOTHEOSIS_MOD_ENABLED;
+    public static final PseudoEnchantmentsDatapackHandler pseudoEnchantmentsDatapackHandler = new PseudoEnchantmentsDatapackHandler();
 
     static {
         EADC_DefaultSystemInitializer.initialize();
@@ -44,6 +44,8 @@ public class ElementalAttackDamageCompatMod {
 
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::addAttributesToLivingEntities);
+        MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListeners);
+
         modEventBus.register(new DataGenerators());
 
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
@@ -93,9 +95,11 @@ public class ElementalAttackDamageCompatMod {
                 SummonResistGolemCommand.register(e.getDispatcher());
             }
         );
-
-        //Enchantments and other Minecraft or mod things must be enqueued, otherwise they will be null when Minecraft first boots up
-        event.enqueueWork(EADC_DefaultSystemInitializer::delayedInitialization);
     }
+
+        private void onAddReloadListeners(AddReloadListenerEvent event) {
+            event.addListener(pseudoEnchantmentsDatapackHandler);
+        }
+
 
 }

@@ -7,9 +7,12 @@ import com.anionianonion.elementalattackdamagecompat.ailments.NonDamagingAilment
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class ChillEffect extends NonDamagingAilmentEffect {
 
@@ -17,13 +20,39 @@ public class ChillEffect extends NonDamagingAilmentEffect {
 
     @Override
     public void tick(LivingEntity defender, AilmentInstance inst) {
-        int amplifier = 0; // mild slow
-        defender.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, amplifier, false, false));
+
     }
 
     @Override
     public float getDurationInSeconds(LivingEntity livingAttackerOrCaster) {
         return BASE_DURATION_IN_SECONDS * AttributeHelpers.getNonDamagingAilmentDurationMultiplier(livingAttackerOrCaster, "chill");
+    }
+
+    @Override
+    public Object onStackApply(LivingEntity defender, AilmentInstance instance) {
+        var attr = defender.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (attr == null) return null;
+
+        UUID uuid = UUID.randomUUID();
+
+        AttributeModifier mod = new AttributeModifier(
+                uuid,
+                "Chilled",
+                instance.effectStrength,
+                AttributeModifier.Operation.MULTIPLY_BASE
+        );
+
+        attr.addPermanentModifier(mod);
+
+        return uuid; // payload
+    }
+
+    @Override
+    public void onStackExpire(LivingEntity defender, AilmentInstance inst, AilmentInstance.StackEntry stack) {
+        if (stack.payload instanceof UUID uuid) {
+            var attr = defender.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (attr != null) attr.removeModifier(uuid);
+        }
     }
 
     @Override

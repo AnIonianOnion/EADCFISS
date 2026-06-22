@@ -1,0 +1,16 @@
+{
+  "scaled_attributes": [
+    {
+      "attribute_id": "elementalattackdamagecompat:fire_melee_attack_damage",
+      "operation": "addition",
+      "amount_per_level": 10
+    }
+  ],
+  "unscaled_attributes": [
+    {
+      "attribute_id": "elementalattackdamagecompat:chance_to_inflict_ignite",
+      "operation": "addition",
+      "amount": 1
+    }
+  ]
+}

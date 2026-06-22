@@ -22,13 +22,15 @@ public class BleedEffect extends DamagingAilmentEffect {
         if(inst.isntTimeToDealDamage()) return;
         inst.resetTickCounter();
 
-        double speed = defender.getDeltaMovement().lengthSqr();
+        double speed = defender.getDeltaMovement().horizontalDistance();
 
         float base = inst.getTotalDamage() * 0.70f;
-        float movingBonus = speed > 0.001 ? base * 2f : 0f;
+        float movingBonus = speed > 0.0625
+                && (defender.xOld != defender.getX() || defender.zOld != defender.getZ())
+                ? base * 2f : 0f;
 
-        defender.hurt(ModDamageSources.bleed((ServerLevel) defender.level()), base + movingBonus);
-        System.out.println("Bleed tick on " + defender + " from instance " + inst);
+        defender.hurt(ModDamageSources.bleed((ServerLevel) defender.level(), inst.attackerOrCaster), base + movingBonus);
+        System.out.println("Bleed tick on " + defender + " from instance " + inst + ": " + inst.damage + " damage");
 
     }
 

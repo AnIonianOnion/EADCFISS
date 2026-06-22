@@ -3,6 +3,7 @@ package com.anionianonion.elementalattackdamagecompat.commands;
 import com.anionianonion.elementalattackdamagecompat.ModAttributes;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentsRegistry;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -36,13 +37,24 @@ public class SummonResistGolemCommand {
                                             .toLowerCase(Locale.ROOT)
                                             .trim();
 
-                                    return summonGolem(src, element);
+                                    return summonGolem(src, element, 0);
                                 })
+                                .then(Commands.argument("armorAmount", FloatArgumentType.floatArg(0, Float.POSITIVE_INFINITY))
+                                        .executes(ctx -> {
+                                            CommandSourceStack src = ctx.getSource();
+                                            String element = StringArgumentType.getString(ctx, "element")
+                                                    .toLowerCase(Locale.ROOT)
+                                                    .trim();
+                                            float armor = FloatArgumentType.getFloat(ctx, "armorAmount");
+
+                                            return summonGolem(src, element, armor);
+
+                                        }))
                         )
         );
     }
 
-    private static int summonGolem(CommandSourceStack src, String element) {
+    private static int summonGolem(CommandSourceStack src, String element, float armorAmount) {
 
         if (!VALID_ELEMENTS.contains(element)) {
             src.sendFailure(Component.literal("Invalid element: " + element));
@@ -89,12 +101,19 @@ public class SummonResistGolemCommand {
             return 0;
         }
 
+        golem.getAttribute(Attributes.ARMOR).setBaseValue(armorAmount);
+
         level.addFreshEntity(golem);
 
-        src.sendSuccess(
+        if(armorAmount == 0) {
+            src.sendSuccess(
                 () -> Component.literal("Summoned Iron Golem with 1000 HP and 1.75 " + element + " resistance."),
-                false
-        );
+                false);
+        }
+        else {
+            src.sendSuccess(() -> Component.literal("Summoned Iron Golem with 1000 HP, 1.75 " + element + " resistance, and " + armorAmount + " armor."),
+                    false);
+        }
 
         return 1;
     }

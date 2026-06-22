@@ -24,7 +24,13 @@ public class IgniteEffect extends DamagingAilmentEffect {
 
         float damage = inst.getTotalDamage() * 0.9f;
 
-        defender.hurt(ModDamageSources.ignite((ServerLevel) defender.level()), damage);
+        defender.hurt(ModDamageSources.ignite((ServerLevel) defender.level(), inst.attackerOrCaster), damage);
+    }
+
+    @Override
+    public Object onStackApply(LivingEntity defender, AilmentInstance instance) {
+        defender.setSecondsOnFire(instance.getRemainingDurationInTicks() / 20);
+        return null;
     }
 
     @Override

@@ -1,0 +1,21 @@
+{
+  "scaled_attributes": [
+    {
+      "attribute_id": "elementalattackdamagecompat:ice_projectile_attack_damage",
+      "operation": "addition",
+      "amount_per_level": 10
+    },
+    {
+      "attribute_id": "elementalattackdamagecompat:chance_to_inflict_freeze",
+      "operation": "addition",
+      "amount_per_level": 0.10
+    }
+  ],
+  "unscaled_attributes": [
+    {
+      "attribute_id": "elementalattackdamagecompat:chance_to_inflict_chill",
+      "operation": "addition",
+      "amount": 1
+    }
+  ]
+}

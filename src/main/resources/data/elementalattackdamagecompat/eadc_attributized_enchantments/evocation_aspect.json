@@ -1,0 +1,12 @@
+{
+  "scaled_attributes": [
+    {
+      "attribute_id": "elementalattackdamagecompat:evocation_melee_attack_damage",
+      "operation": "addition",
+      "amount_per_level": 10
+    }
+  ],
+  "unscaled_attributes": [
+
+  ]
+}

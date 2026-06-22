@@ -2,6 +2,7 @@ package com.anionianonion.elementalattackdamagecompat;
 
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentApplier;
 import com.anionianonion.elementalattackdamagecompat.ailments.DoTDamageSource;
+import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchantmentHandler;
 import com.anionianonion.elementalattackdamagecompat.util.AttributeHelpers;
 import io.redspace.ironsspellbooks.damage.SpellDamageSource;
 import net.minecraft.nbt.ListTag;
@@ -14,6 +15,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.ToolActions;
@@ -128,7 +132,7 @@ public class DamageManager {
 
         LivingEntity livingDefender = e.getEntity();
         float minecraftArrowBaseDamage = (float) arrow.getBaseDamage();
-        var data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender,false, Map.entry("physical", minecraftArrowBaseDamage));
+        var data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender,false, true, Map.entry("physical", minecraftArrowBaseDamage));
 
         AttributeHelpers.multiplyWithEnemyResistances(data, livingDefender, false);
         AttributeHelpers.multiplyWithArrowSpeed(data, arrow);
@@ -150,7 +154,7 @@ public class DamageManager {
         var livingDefender = e.getEntity();
 
         float baseSpellDamage = e.getAmount();
-        var data = AttributeHelpers.getBasicElementalData(livingCaster, livingDefender, true, Map.entry("physical", baseSpellDamage));
+        var data = AttributeHelpers.getBasicElementalData(livingCaster, livingDefender, true, false, Map.entry("physical", baseSpellDamage));
 
         AttributeHelpers.multiplyWithEnemyResistances(data, livingDefender, true);
         AttributeHelpers.multiplyWithCritDamageIfCrit(data, livingCaster, livingDefender, true);
@@ -174,13 +178,13 @@ public class DamageManager {
         Player player = (Player) damageSource.getEntity();
         assert player != null;
 
-        LivingEntity livingDefender = e.getEntity();
-        float baseDamage = e.getAmount();
+        //fixes attack attributes applying to melee attacks on projectile weapons, when they should only apply to their projectiles.
+        if(player.getItemInHand(player.getUsedItemHand()).getItem() instanceof ProjectileWeaponItem) return;
 
-        //"physical" damage
-        float expectedBaseDamage = AttributeHelpers.getBaseTotal(player, Attributes.ATTACK_DAMAGE);
-        if(baseDamage > expectedBaseDamage) baseDamage = expectedBaseDamage; //stops crit damage from other mods from being applied twice
-        var data = AttributeHelpers.getBasicElementalData(player, livingDefender, false, Map.entry("physical", baseDamage));
+        LivingEntity livingDefender = e.getEntity();
+        //todo 6-16-2026: verify
+        float basePhysDamage = AttributeHelpers.getBaseTotal(player, Attributes.ATTACK_DAMAGE);
+        var data = AttributeHelpers.getBasicElementalData(player, livingDefender, false, false, Map.entry("physical", basePhysDamage));
 
         if(Config.enableDebugMode) {
 
@@ -240,7 +244,7 @@ public class DamageManager {
         LivingEntity livingDefender = e.getEntity();
         float baseDamage = e.getAmount();
 
-        var data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender, false, Map.entry("physical", baseDamage));
+        var data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender, false, false, Map.entry("physical", baseDamage));
 
         if(Config.enableDebugMode) {
             ElementalAttackDamageCompatMod.LOGGER.info(damageSource.toString());
@@ -283,11 +287,11 @@ public class DamageManager {
         HashMap<String, Float> data;
         float newBaseFlatDamage;
         if(isTaCZ_Bullet(damageSource)) {
-            data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender, false, Map.entry("physical", 0f));
+            data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender, false, true, Map.entry("physical", 0f));
             //crit for these bullets are rolled independently for each part, and does not give the expected crit damage when it does crit.
         }
         else {
-            data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender, false, Map.entry("physical", baseDamage));
+            data = AttributeHelpers.getBasicElementalData(livingAttacker, livingDefender, false, true, Map.entry("physical", baseDamage));
         }
 
         var preCritData = copy(data);

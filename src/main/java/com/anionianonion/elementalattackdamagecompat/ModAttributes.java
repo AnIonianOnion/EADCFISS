@@ -71,6 +71,7 @@ public interface ModAttributes {
                     () -> new RangedAttribute(String.format("attribute.max_resistance.%s", elementName), 0.75, 0.5, 0.9));
             ATTRIBUTES_REGISTRY.register(String.format("duration_of_%s_ailments", elementName),
                     () -> new RangedAttribute(String.format("attribute.ailment.duration_of_%s_ailments", elementName), 0, 0, Double.POSITIVE_INFINITY));
+
         }
         ATTRIBUTES_REGISTRY.register("all_elemental_resistances", () -> new RangedAttribute("attribute.bonus_all_elemental_resistances", 0, -1, 1));
 

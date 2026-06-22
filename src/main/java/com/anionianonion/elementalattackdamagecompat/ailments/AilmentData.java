@@ -37,7 +37,7 @@ public class AilmentData implements IAilmentData {
         }
 
         exInst.addStack(defender, livingAttackerOrCaster, newInst.getDamage(),
-                newInst.getEffectStrength(), newInst.getDuration(),
+                newInst.getEffectStrength(), newInst.getRemainingDurationInTicks(),
                 replacementMode, ailmentStackingModes, payload);
 
     }

@@ -183,6 +183,8 @@ dependencies {
 
     // Apply Mixin AP
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    implementation fg.deobf(files("libs/epic-fight-20.14.12-mc1.20.1-forge.jar"))
 }
 
 mixin {

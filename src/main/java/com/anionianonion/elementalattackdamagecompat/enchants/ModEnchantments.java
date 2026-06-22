@@ -3,9 +3,7 @@ package com.anionianonion.elementalattackdamagecompat.enchants;
 import com.anionianonion.elementalattackdamagecompat.ElementalAttackDamageCompatMod;
 import com.anionianonion.elementalattackdamagecompat.ModAttributes;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -13,10 +11,10 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 
 public class ModEnchantments {
@@ -60,9 +58,9 @@ public class ModEnchantments {
                 }
             });
 
-            String enchantmentName = elementToBowEnchantmentName.get(elementName);
+            String enchantmentName = elementsToBowEnchantments.get(elementName);
 
-            if(elementToBowEnchantmentName.containsKey(elementName) &&
+            if(elementsToBowEnchantments.containsKey(elementName) &&
                     enchantmentName != null &&
                     !enchantmentName.isEmpty()) {
 

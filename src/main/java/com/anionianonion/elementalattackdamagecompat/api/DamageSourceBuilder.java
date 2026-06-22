@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Entity;
 
 public class DamageSourceBuilder {
 
@@ -15,6 +16,9 @@ public class DamageSourceBuilder {
     private String namespace;
     private String id;
     private boolean isDoT;
+
+    //I want arrows to count as well, which isn't a LivingEntity, just an Entity.
+    private Entity attacker;
 
     private DamageSourceBuilder(ServerLevel level) {
         this.level = level;
@@ -39,6 +43,11 @@ public class DamageSourceBuilder {
         return this;
     }
 
+    public DamageSourceBuilder attacker(Entity attacker) {
+        this.attacker = attacker;
+        return this;
+    }
+
     public DamageSource build() {
         if (namespace == null || id == null) {
             throw new IllegalStateException("Both namespace and id must be set before building a DamageSource.");
@@ -53,12 +62,17 @@ public class DamageSourceBuilder {
                 .registryOrThrow(Registries.DAMAGE_TYPE)
                 .getHolderOrThrow(key);
 
-        if(isDoT) return new DoTDamageSource(holder);
+        if(isDoT) {
+            if(attacker != null) {
+                return new DoTDamageSource(holder, attacker);
+            }
+            return new DoTDamageSource(holder);
+        }
         return new DamageSource(holder);
     }
 
-    public static DamageSource ofDoT(ServerLevel level, String namespace, String id) {
-        return create(level).namespace(namespace).id(id).dot().build();
+    public static DamageSource ofDoT(ServerLevel level, Entity attacker, String namespace, String id) {
+        return create(level).attacker(attacker).namespace(namespace).id(id).dot().build();
     }
 
 }

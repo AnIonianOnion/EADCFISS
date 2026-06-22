@@ -1,7 +1,9 @@
 package com.anionianonion.elementalattackdamagecompat.pseudo_enchants;
 
 import com.anionianonion.elementalattackdamagecompat.ElementalAttackDamageCompatMod;
-import com.anionianonion.elementalattackdamagecompat.ModAttributes;
+import com.anionianonion.elementalattackdamagecompat.util.ModUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -13,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentCategory;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.*;
 import java.util.function.Function;
@@ -49,20 +51,37 @@ public class PseudoEnchantmentHandler {
     public static void addEnchantmentAndKey(Enchantment enchantment, String key) {
         ENCHANTMENTS_TO_STRINGS.putIfAbsent(enchantment, key);
     }
+
+    public static void clear() {
+        ENCHANTMENTS_TO_STRINGS.clear();
+        ENCHANTMENT_STRINGS_TO_SCALED_PSEUDO_ATTRIBUTES.clear();
+        ENCHANTMENT_STRINGS_TO_UNSCALED_PSEUDO_ATTRIBUTES.clear();
+    }
     /**
-    Stores a map that converts from Strings as keys to a list of PseudoAttributes, which contains the attribute id, modifier operation, and an amount per level of enchantment.
+    Stores a map that converts from Strings as keys to a list of PseudoEnchant, which contains the attribute id, modifier operation, and an amount per level of enchantment.
      */
-    private static final Map<String, List<PseudoAttribute>> ENCHANTMENT_STRINGS_TO_PSEUDO_ATTRIBUTES = new HashMap<>();
+    private static final Map<String, List<ScaledPseudoAttribute>> ENCHANTMENT_STRINGS_TO_SCALED_PSEUDO_ATTRIBUTES = new HashMap<>();
+
+    private static final Map<String, List<UnscaledPseudoAttribute>> ENCHANTMENT_STRINGS_TO_UNSCALED_PSEUDO_ATTRIBUTES = new HashMap<>();
+
 
     /**
      @return A list of attribute modifiers to apply for each level per enchantment, given a key, and null if key doesn't exist.
      */
-    public static List<PseudoAttribute> getPseudoAttributes(String enchantmentKey) {
-        return ENCHANTMENT_STRINGS_TO_PSEUDO_ATTRIBUTES.get(enchantmentKey);
+    public static List<ScaledPseudoAttribute> getScaledPseudoAttributes(String enchantmentKey) {
+        return ENCHANTMENT_STRINGS_TO_SCALED_PSEUDO_ATTRIBUTES.get(enchantmentKey);
     }
 
-    public static void addKeyAndPseudoAttributes(String enchantmentKey, List<PseudoAttribute> pseudoAttributes) {
-        ENCHANTMENT_STRINGS_TO_PSEUDO_ATTRIBUTES.putIfAbsent(enchantmentKey, pseudoAttributes);
+    public static List<UnscaledPseudoAttribute> getUnscaledPseudoAttributes(String enchantmentKey) {
+        return ENCHANTMENT_STRINGS_TO_UNSCALED_PSEUDO_ATTRIBUTES.get(enchantmentKey);
+    }
+
+    public static void addKeyAndScaledPseudoAttributes(String enchantmentKey, List<ScaledPseudoAttribute> scaledPseudoAttributes) {
+        ENCHANTMENT_STRINGS_TO_SCALED_PSEUDO_ATTRIBUTES.putIfAbsent(enchantmentKey, scaledPseudoAttributes);
+    }
+
+    public static void addKeyAndUnscaledPseudoAttributes(String enchantmentKey, List<UnscaledPseudoAttribute> unscaledPseudoAttributes) {
+        ENCHANTMENT_STRINGS_TO_UNSCALED_PSEUDO_ATTRIBUTES.putIfAbsent(enchantmentKey, unscaledPseudoAttributes);
     }
 
     private static final Map<EnchantmentCategory, Set<EquipmentSlot>> CATEGORY_SLOTS = Map.of(
@@ -93,7 +112,38 @@ public class PseudoEnchantmentHandler {
             Attribute attribute,
             AttributeModifier.Operation op,
             float amountPerLevel
-    ) {}
+    ) {
+
+        public static final Codec<AttributeModifier.Operation> ATTRIBUTE_MODIFIER_CODEC =
+                Codec.STRING.xmap(PseudoEnchantmentHandler::getAttributeOperationFromName,
+                        op -> ModUtils.normalize(op.name()));
+
+        public static final Codec<ScaledPseudoAttribute> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ForgeRegistries.ATTRIBUTES.getCodec().fieldOf("attribute_id").forGetter(ScaledPseudoAttribute::attribute),
+                ATTRIBUTE_MODIFIER_CODEC.fieldOf("operation").forGetter(ScaledPseudoAttribute::op),
+                Codec.FLOAT.fieldOf("amount_per_level").forGetter(ScaledPseudoAttribute::amountPerLevel)
+        ).apply(instance, ScaledPseudoAttribute::new));
+
+    }
+
+    public record UnscaledPseudoAttribute(
+            Attribute attribute,
+            AttributeModifier.Operation op,
+            float amount
+    ) {
+        public static final Codec<AttributeModifier.Operation> ATTRIBUTE_MODIFIER_CODEC =
+                Codec.STRING.xmap(PseudoEnchantmentHandler::getAttributeOperationFromName,
+                        op -> ModUtils.normalize(op.name()));
+
+        public static final Codec<UnscaledPseudoAttribute> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ForgeRegistries.ATTRIBUTES.getCodec().fieldOf("attribute_id").forGetter(UnscaledPseudoAttribute::attribute),
+                ATTRIBUTE_MODIFIER_CODEC.fieldOf("operation").forGetter(UnscaledPseudoAttribute::op),
+                Codec.FLOAT.fieldOf("amount").forGetter(UnscaledPseudoAttribute::amount)
+        ).apply(instance, UnscaledPseudoAttribute::new));
+
+    }
+
+
 
     // Convert real enchants → pseudo enchants
     private static void convertToPseudo(ItemStack stack) {
@@ -105,7 +155,7 @@ public class PseudoEnchantmentHandler {
         CompoundTag pseudo = tag.getCompound(PSEUDO_ENCHANTS_TAG_ID);
 
         boolean changed = false;
-
+        //'changed' flag is true when there is an enchant that's able to be removed
         for (var entry : enchants.entrySet()) {
             Enchantment ench = entry.getKey();
 

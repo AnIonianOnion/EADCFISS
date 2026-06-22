@@ -1,17 +1,24 @@
 package com.anionianonion.elementalattackdamagecompat.api;
 
+import com.anionianonion.elementalattackdamagecompat.ElementalAttackDamageCompatMod;
 import com.anionianonion.elementalattackdamagecompat.ModAttributes;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentEffectRegistry;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentEffectRegistry.AilmentCategory;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentsRegistry;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentEffect;
 import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.GemBuffRegistry;
+import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchant;
 import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchantmentHandler;
+import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchantmentDatapackRegistry;
 import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
+
+import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchantmentHandler.*;
 
 public class API implements APIRequirements {
 
@@ -112,6 +119,10 @@ public class API implements APIRequirements {
     }
 
 
+    public Map<ResourceLocation, PseudoEnchant> getPseudoEnchantmentsDatapackRegistry() {
+        return PseudoEnchantmentDatapackRegistry.getRegistry();
+    }
+
     // ---------------------------
     // DEBUG / MAINTENANCE
     // ---------------------------
@@ -120,10 +131,31 @@ public class API implements APIRequirements {
         AilmentEffectRegistry.printDebug();
     }
 
+    // ---------------------------
+    // ATTRIBUTIZED ENCHANTMENTS
+    // ---------------------------
     @Override
-    public void attributizeEnchantment(Enchantment enchantment, String nameYourEnchantmentKey, List<PseudoEnchantmentHandler.PseudoAttribute> pseudoAttributes) {
+    public void attributizeEnchantment(Enchantment enchantment, String nameYourEnchantmentKey, List<ScaledPseudoAttribute> scaledPseudoAttributes, List<UnscaledPseudoAttribute> unscaledPseudoAttributes) {
+        if (enchantment == null) {
+            ElementalAttackDamageCompatMod.LOGGER.error("[EADCFISS: PseudoEnchantments] Cannot attributize null enchantment for key {}", nameYourEnchantmentKey);
+            return;
+        }
+
+        if (scaledPseudoAttributes == null && unscaledPseudoAttributes == null) {
+            ElementalAttackDamageCompatMod.LOGGER.warn("[EADCFISS: PseudoEnchantments] No attributes defined for {}", nameYourEnchantmentKey);
+            return;
+        }
+
         PseudoEnchantmentHandler.addEnchantmentAndKey(enchantment, nameYourEnchantmentKey);
-        PseudoEnchantmentHandler.addKeyAndPseudoAttributes(nameYourEnchantmentKey, pseudoAttributes);
+
+        if(scaledPseudoAttributes != null)
+            PseudoEnchantmentHandler.addKeyAndScaledPseudoAttributes(nameYourEnchantmentKey, scaledPseudoAttributes);
+        if(unscaledPseudoAttributes != null)
+            PseudoEnchantmentHandler.addKeyAndUnscaledPseudoAttributes(nameYourEnchantmentKey, unscaledPseudoAttributes);
+    }
+
+    public void clearAttributizedEnchantments() {
+        PseudoEnchantmentHandler.clear();
     }
 
     @Override

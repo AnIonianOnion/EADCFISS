@@ -6,8 +6,6 @@ import com.anionianonion.elementalattackdamagecompat.ElementalAttackDamageCompat
 import com.anionianonion.elementalattackdamagecompat.ModAttributes;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentDataHelper;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentModifierHelper;
-import com.anionianonion.elementalattackdamagecompat.fire_aspect_modifier.FireAspectHelper;
-import com.anionianonion.elementalattackdamagecompat.fire_aspect_modifier.FireSourceType;
 import com.anionianonion.elementalattackdamagecompat.items.ScorchHelmetItem;
 import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.GemBuffRegistry;
 import com.anionianonion.elementalattackdamagecompat.util.AttributeHelpers;
@@ -20,7 +18,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -35,26 +32,22 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraftforge.event.AnvilUpdateEvent;
 import net.minecraftforge.event.GrindstoneEvent;
 import net.minecraftforge.event.ItemAttributeModifierEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 
-import static com.anionianonion.elementalattackdamagecompat.fire_aspect_modifier.FireAspectHelper.applyFireIgnite;
 import static net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION;
 
 @Mod.EventBusSubscriber(modid = ElementalAttackDamageCompatMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -118,7 +111,7 @@ public class EventHandler {
                             inst.getEffectStrength(),
                             inst.getStrongestEffectStrength(),
                             inst.getTotalEffectStrength(),
-                            inst.getDuration(),
+                            inst.getRemainingDurationInTicks(),
                             inst.getMaxStacks(),
                             inst.getStacks()
                     );
@@ -126,14 +119,17 @@ public class EventHandler {
             });
         }
 
+        BigDecimal bd = new BigDecimal(e.getAmount());
+        bd = bd.setScale(2, RoundingMode.HALF_UP);
+
         if(livingAttacker instanceof ServerPlayer serverPlayerAttacker) {
             serverPlayerAttacker.sendSystemMessage(Component.literal(
-                    "You dealt " + e.getAmount() + " damage."
+                    "You dealt " + bd.doubleValue() + " damage."
             ));
         }
         if(e.getEntity() instanceof ServerPlayer serverPlayerDefender) {
             serverPlayerDefender.sendSystemMessage(Component.literal(
-                    "You took " + e.getAmount() + " damage!"
+                    "You took " + bd.doubleValue() + " damage!"
             ));
         }
     }
@@ -154,7 +150,7 @@ public class EventHandler {
         var spellSchoolName = spellDamageSource.spell().getSchoolType().getId().getPath();
         var spellId = e.getSpellDamageSource().spell().getSpellId();
 
-        var data = AttributeHelpers.getBasicElementalData(caster, livingDefender,true, Map.entry(spellSchoolName, originalTotalDamage));
+        var data = AttributeHelpers.getBasicElementalData(caster, livingDefender,true, false, Map.entry(spellSchoolName, originalTotalDamage));
 
         AttributeHelpers.multiplyWithEnemyResistances(data, livingDefender, true);
         AttributeHelpers.multiplyWithCritDamageIfCrit(data, caster, livingDefender,true);
@@ -214,42 +210,12 @@ public class EventHandler {
         });
     }
 
-    @SubscribeEvent
-    public void onMeleeHit(AttackEntityEvent event) {
-        if (!(event.getTarget() instanceof LivingEntity target)) return;
-
-        LivingEntity attacker = event.getEntity();
-        ItemStack weapon = attacker.getMainHandItem();
-
-        int level = weapon.getEnchantmentLevel(Enchantments.FIRE_ASPECT);
-        if (level > 0) {
-            int duration = 80 + (level - 1) * 40; // vanilla-ish, or your own
-            applyFireIgnite(attacker, target, FireSourceType.ATTACK_MELEE, duration);
-        }
-    }
-
-    @SubscribeEvent
-    public void onProjectileHit(ProjectileImpactEvent event) {
-        if (!(event.getRayTraceResult() instanceof EntityHitResult hit)) return;
-        if (!(hit.getEntity() instanceof LivingEntity target)) return;
-
-        Projectile projectile = event.getProjectile();
-        if (!(projectile instanceof AbstractArrow arrow)) return;
-
-        if (!arrow.isOnFire()) return; // Flame enchant sets this
-
-        Entity owner = arrow.getOwner();
-        if (!(owner instanceof LivingEntity attacker)) return;
-
-        applyFireIgnite(attacker, target, FireSourceType.ATTACK_PROJECTILE, 80);
-    }
-
 
 
 
     //--------------------TICK EVENTS--------------------
     @SubscribeEvent
-    public static void myOwnCustomWorkingLivingTick(TickEvent.ServerTickEvent event) {
+    public static void tickAilments(TickEvent.ServerTickEvent event) {
 
         if(event.phase != TickEvent.Phase.START) return;
 
@@ -263,23 +229,7 @@ public class EventHandler {
         });
 
         for(LivingEntity livingEntity : entities) {
-
-            if (!livingEntity.isOnFire()) {
-                livingEntity.getPersistentData().remove("fire_aspect_ignite");
-            }
-
             AilmentDataHelper.getOptional(livingEntity).ifPresent(cap -> {
-                boolean hasIgnite = cap.getAilmentsOnEntity().containsKey("ignite");
-
-                if (hasIgnite) {
-                    livingEntity.setSharedFlagOnFire(true); // visual only
-                } else {
-                    // Only turn off if not actually burning
-                    if (!livingEntity.isOnFire()) {
-                        livingEntity.setSharedFlagOnFire(false);
-                    }
-                }
-
                 cap.tick(livingEntity);
             });
         }
@@ -297,52 +247,6 @@ public class EventHandler {
             //cap.setReplacement("shock", "oath_of_spring_shock");
         });
     }
-
-    @SubscribeEvent
-    public void setOnFire(LivingEvent.LivingTickEvent event) {
-        LivingEntity target = event.getEntity();
-        CompoundTag tag = target.getPersistentData();
-
-        if (!tag.contains("fa_attacker")) return;
-        if (!target.isOnFire()) return;
-
-        int ticks = tag.getInt("fa_ticks");
-        if (ticks <= 0) {
-            tag.remove("fa_attacker");
-            tag.remove("fa_type");
-            tag.remove("fa_ticks");
-            return;
-        }
-
-        tag.putInt("fa_ticks", ticks - 1);
-
-        // Deal damage once per second
-        if (ticks % 20 != 0) return;
-
-        // Retrieve attacker
-        UUID attackerId = tag.getUUID("fa_attacker");
-        LivingEntity attacker = (LivingEntity) ((ServerLevel)target.level()).getEntity(attackerId);
-        if (attacker == null) return;
-
-        FireSourceType type = FireSourceType.valueOf(tag.getString("fa_type"));
-
-        float dmg = FireAspectHelper.computeFireDamage(attacker, type);
-
-        target.hurt(target.damageSources().magic(), dmg);
-    }
-
-    @SubscribeEvent
-    public void cancelMinecraft1HPFireTickDamage(LivingHurtEvent event) {
-        LivingEntity target = event.getEntity();
-
-        if (
-                //(event.getSource().is(DamageTypes.ON_FIRE) || event.getSource().is(DamageTypes.IN_FIRE)) &&
-                target.getPersistentData().contains("fa_attacker")) {
-            event.setCanceled(true);
-        }
-    }
-
-
 
     //--------------------ITEM EVENTS--------------------
 
@@ -456,13 +360,13 @@ public class EventHandler {
     public static void addPseudoEnchantmentAttributeModifiers(ItemAttributeModifierEvent e) {
         ItemStack stack = e.getItemStack();
 
-        if(stack.is(Items.ENCHANTED_BOOK)) return;
-
-        CompoundTag tag = stack.getOrCreateTag();
-        if (!tag.contains(PseudoEnchantmentHandler.PSEUDO_ENCHANTS_TAG_ID)) return;
+        if(stack.is(Items.ENCHANTED_BOOK) || !stack.isEnchantable()) return;
 
         // Lazy conversion: convert real enchants → pseudo enchants
         PseudoEnchantmentHandler.fixItemOnLoad(stack);
+
+        CompoundTag tag = stack.getOrCreateTag();
+        if (!tag.contains(PseudoEnchantmentHandler.PSEUDO_ENCHANTS_TAG_ID)) return;;
         CompoundTag pseudoEnchantsTag = tag.getCompound(PseudoEnchantmentHandler.PSEUDO_ENCHANTS_TAG_ID);
 
         CompoundTag gemBonusEnchantmentLevelsTag = tag.getCompound(PseudoEnchantmentHandler.GEMS_ENCHANTMENTS_LEVEL_BUFFS);
@@ -483,22 +387,42 @@ public class EventHandler {
             if(!validSlots.contains(slot)) continue;
 
             //get attributes based on key
-            List<PseudoEnchantmentHandler.PseudoAttribute> pseudoAttributes =
-                    PseudoEnchantmentHandler.getPseudoAttributes(key);
+            List<PseudoEnchantmentHandler.ScaledPseudoAttribute> scaledPseudoAttributes =
+                    PseudoEnchantmentHandler.getScaledPseudoAttributes(key);
 
-            if (pseudoAttributes == null) continue;
+            if(scaledPseudoAttributes != null) {
+                for (var pseudoAttribute : scaledPseudoAttributes) {
+                    UUID uuid = UUID.nameUUIDFromBytes((pseudoAttribute + key + slot).getBytes());
+                    double amount = pseudoAttribute.amountPerLevel() * (enchantLevel + bonusLevels);
 
-            for (var pseudoAttribute : pseudoAttributes) {
-                double amount = pseudoAttribute.amountPerLevel() * (enchantLevel + bonusLevels);
+                    AttributeModifier modifier = new AttributeModifier(
+                            uuid,
+                            key + "_modifier",
+                            amount,
+                            pseudoAttribute.op()
+                    );
 
-                AttributeModifier modifier = new AttributeModifier(
-                        UUID.nameUUIDFromBytes((key + slot).getBytes()),
-                        key + "_modifier",
-                        amount,
-                        pseudoAttribute.op()
-                );
+                    e.addModifier(pseudoAttribute.attribute(), modifier);
+                }
+            }
 
-                e.addModifier(pseudoAttribute.attribute(), modifier);
+            List<PseudoEnchantmentHandler.UnscaledPseudoAttribute> unscaledPseudoAttributes =
+                    PseudoEnchantmentHandler.getUnscaledPseudoAttributes(key);
+
+            if(unscaledPseudoAttributes != null) {
+                for (var pseudoAttribute : unscaledPseudoAttributes) {
+                    UUID uuid = UUID.nameUUIDFromBytes((pseudoAttribute + key + slot).getBytes());
+                    double amount = pseudoAttribute.amount();
+
+                    AttributeModifier modifier = new AttributeModifier(
+                            uuid,
+                            key + "_modifier",
+                            amount,
+                            pseudoAttribute.op()
+                    );
+
+                    e.addModifier(pseudoAttribute.attribute(), modifier);
+                }
             }
         }
     }
@@ -590,6 +514,18 @@ public class EventHandler {
         }
 
         return true;
+    }
+
+    @SubscribeEvent
+    public static void cancelFireTickDamage(LivingHurtEvent event) {
+
+        var damageSource = event.getSource();
+        if (damageSource.is(DamageTypes.ON_FIRE)
+        //        && damageSource.getEntity() instanceof Player
+        ) {
+            //sets the state to be "on fire" to enable onFire loot drops, but doesn't apply that damage.
+            event.setCanceled(true);
+        }
     }
 
 }

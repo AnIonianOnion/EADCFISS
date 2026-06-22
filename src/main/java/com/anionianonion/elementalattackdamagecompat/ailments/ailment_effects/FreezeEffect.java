@@ -6,6 +6,12 @@ import com.anionianonion.elementalattackdamagecompat.ailments.AilmentStackingMod
 import com.anionianonion.elementalattackdamagecompat.ailments.NonDamagingAilmentEffect;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import yesman.epicfight.api.client.event.EpicFightClientHooks;
+import yesman.epicfight.api.client.input.controller.EpicFightControllerModProvider;
+import yesman.epicfight.data.conditions.EpicFightConditions;
+import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,8 +25,6 @@ public class FreezeEffect extends NonDamagingAilmentEffect {
         if (defender instanceof Mob mob) {
             mob.getNavigation().stop();
             mob.setNoAi(true);
-
-
         }
     }
 
@@ -28,18 +32,6 @@ public class FreezeEffect extends NonDamagingAilmentEffect {
     public void onLastExpiration(LivingEntity defender, AilmentInstance instance) {
         if (defender instanceof Mob mob) {
             mob.setNoAi(false);
-
-            //todo: test if it breaks post-Freeze targetting on Iron Golems
-            /*
-            LivingEntity oldTarget = instance.storedTarget;
-            if (oldTarget != null && oldTarget.isAlive()) {
-                mob.setTarget(oldTarget);
-                mob.getNavigation().moveTo(oldTarget, 1.0);
-                mob.setAggressive(true);
-            }
-
-            instance.storedTarget = null;
-             */
         }
     }
 

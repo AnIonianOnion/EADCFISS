@@ -16,22 +16,19 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Stream;
 
 public class AttributeHelpers {
 
     //--------------------------------------------------------ATTRIBUTE GETTERS--------------------------------------------------------
     //ties everything together.
-    public static HashMap<String, Float> getBasicElementalData(LivingEntity livingAttacker, LivingEntity livingDefender, boolean isSpell, Map.Entry<String, Float> otherDamageData) {
+    public static HashMap<String, Float> getBasicElementalData(LivingEntity livingAttacker, LivingEntity livingDefender, boolean isSpell, boolean isProjectile, Map.Entry<String, Float> otherDamageData) {
 
         HashMap<String, Float> baseElementalDamageData = getBaseElementalDamageData(otherDamageData);
-        HashMap<String, Float> elementalAddedDamageData = getAddedElementalDamageData(livingAttacker, isSpell);
-        HashMap<String, Float> elementalIncreasesAndDecreases = getElementalIncreasesAndDecreasesData(livingAttacker, isSpell);
-        HashMap<String, Float> elementalMoreAndLessModifiers = getElementalMoreAndLessModifiersData(livingAttacker, isSpell);
+        HashMap<String, Float> elementalAddedDamageData = getAddedElementalDamageData(livingAttacker, isSpell, isProjectile);
+        HashMap<String, Float> elementalIncreasesAndDecreases = getElementalIncreasesAndDecreasesData(livingAttacker, isSpell, isProjectile);
+        HashMap<String, Float> elementalMoreAndLessModifiers = getElementalMoreAndLessModifiersData(livingAttacker, isSpell, isProjectile);
 
         HashMap<String, Float> result = new HashMap<>(baseElementalDamageData);
 
@@ -72,10 +69,12 @@ public class AttributeHelpers {
     public static HashMap<String, Float> getBaseElementalDamageData(Map.Entry<String, Float> otherDamage) {
         HashMap<String, Float> baseElementalDamageData = new HashMap<>();
 
+        //initializes hit damage from registered elements to 0.
         for(String elementalAttributeName : ModAttributes.ELEMENTAL_ATTRIBUTE_NAMES) {
             baseElementalDamageData.put(elementalAttributeName, 0f);
         }
 
+        //edge case to handle hit damage from other "elements" like physical, which should use vanilla's attack attribute by default
         if(ModAttributes.ELEMENTAL_ATTRIBUTE_NAMES.contains(otherDamage.getKey())) {
             baseElementalDamageData.put(
                     otherDamage.getKey(),
@@ -89,14 +88,16 @@ public class AttributeHelpers {
         return baseElementalDamageData;
 
     }
-    public static HashMap<String, Float> getAddedElementalDamageData(LivingEntity livingAttacker, boolean isSpell) {
+    public static HashMap<String, Float> getAddedElementalDamageData(LivingEntity livingAttacker, boolean isSpell, boolean isProjectile) {
 
-        return getElementalDataForGivenOperation(livingAttacker, isSpell, AttributeModifier.Operation.ADDITION);
+        return getElementalDataForGivenOperation(livingAttacker, isSpell, isProjectile, AttributeModifier.Operation.ADDITION);
     }
-    public static HashMap<String, Float> getElementalIncreasesAndDecreasesData(LivingEntity livingAttacker, boolean isSpell) {
-        HashMap<String, Float> elementalIncreasesAndDecreasesData = getElementalDataForGivenOperation(livingAttacker, isSpell, AttributeModifier.Operation.MULTIPLY_BASE);
+    public static HashMap<String, Float> getElementalIncreasesAndDecreasesData(LivingEntity livingAttacker, boolean isSpell, boolean isProjectile) {
+        //in multiplier form already. this contains the increase multipliers for all elelements.
+        HashMap<String, Float> elementalIncreasesAndDecreasesData = getElementalDataForGivenOperation(livingAttacker, isSpell, isProjectile, AttributeModifier.Operation.MULTIPLY_BASE);
 
         if(!isSpell) {
+            //multiplier form is correct
             float netIncreasePhysicalMultiplier = 1 + getNetIncrease(livingAttacker, Attributes.ATTACK_DAMAGE);
             elementalIncreasesAndDecreasesData.put("physical", netIncreasePhysicalMultiplier);
         }
@@ -107,6 +108,7 @@ public class AttributeHelpers {
                 if(elementalIncreasesAndDecreasesData.containsKey(spellSchool)) {
                     elementalIncreasesAndDecreasesData.replace(
                             spellSchool,
+                            //adding additional multipliers from the overarching type, if that type contains this element.
                             elementalIncreasesAndDecreasesData.get(spellSchool) + type_i_SchoolNetIncrease);
                 }
             }
@@ -119,8 +121,8 @@ public class AttributeHelpers {
 
         return elementalIncreasesAndDecreasesData;
     }
-    public static HashMap<String, Float> getElementalMoreAndLessModifiersData(LivingEntity livingAttacker, boolean isSpell) {
-        HashMap<String, Float> elementalMoreAndLessModifiersData = getElementalDataForGivenOperation(livingAttacker, isSpell, AttributeModifier.Operation.MULTIPLY_TOTAL);
+    public static HashMap<String, Float> getElementalMoreAndLessModifiersData(LivingEntity livingAttacker, boolean isSpell, boolean isProjectile) {
+        HashMap<String, Float> elementalMoreAndLessModifiersData = getElementalDataForGivenOperation(livingAttacker, isSpell, isProjectile, AttributeModifier.Operation.MULTIPLY_TOTAL);
 
         if(!isSpell) {
             float effectiveMorePhysMultiplier = 1 + getEffectiveMore(livingAttacker, Attributes.ATTACK_DAMAGE);
@@ -145,7 +147,13 @@ public class AttributeHelpers {
 
         return elementalMoreAndLessModifiersData;
     }
-    public static HashMap<String, Float> getElementalResistances(LivingEntity livingDefender) {
+
+    /**
+     * @param livingDefender living entity to get resistances from.
+     * @param
+     * @return elemental resistance multipliers, including physical.
+     */
+    public static HashMap<String, Float> getElementalResistances(LivingEntity livingDefender, float physicalDamage) {
         HashMap<String, Float> elementalResistanceData = new HashMap<>();
 
         for(String elementalAttributeName : ModAttributes.ELEMENTAL_ATTRIBUTE_NAMES) {
@@ -158,12 +166,22 @@ public class AttributeHelpers {
             Attribute allAroundEleRes = ModAttributes.getAttribute(String.format("%s:all_elemental_resistances", ElementalAttackDamageCompatMod.MOD_ID));
 
             Float baseSpecificEleResAmount;
-            if(specificEleRes != null) baseSpecificEleResAmount = getBaseTotal(livingDefender, specificEleRes) - 1;
+            if(specificEleRes != null) {
+                //specific on a scale where 0 is 0% resistance, and 1 is 100% res.
+                baseSpecificEleResAmount = getBaseTotal(livingDefender, specificEleRes) - 1;
+            }
             else {
                 var attributeKey = ModAttributes.customSchoolToResistAttributeKey.get(elementalAttributeName);
                 specificEleRes = ModAttributes.getAttribute(attributeKey);
                 Integer offset = ModAttributes.resistAttributeKeyToResistOffset.get(attributeKey);
-                if(specificEleRes != null) {
+
+                if(specificEleRes == Attributes.ARMOR) {
+                    float damageReduction = livingDefender.getArmorValue() / (livingDefender.getArmorValue() + 5 * physicalDamage);
+                    elementalResistanceData.put(elementalAttributeName, damageReduction);
+                    continue;
+                }
+                else if(specificEleRes != null) {
+
                     baseSpecificEleResAmount = getBaseTotal(livingDefender, specificEleRes) - 1;
                     if(offset != null) baseSpecificEleResAmount += offset;
                 }
@@ -278,7 +296,11 @@ public class AttributeHelpers {
     }
 
     public static void multiplyWithEnemyResistances(HashMap<String, Float> attackerData, LivingEntity livingDefender, boolean isSpell) {
-        HashMap<String, Float> enemyElementalResistances = getElementalResistances(livingDefender);
+
+        var physDamageData = attackerData.get("physical");
+        var physDamage = physDamageData != null ? physDamageData : 0;
+
+        HashMap<String, Float> enemyElementalResistances = getElementalResistances(livingDefender, physDamage);
 
         Float genericSpellResistance = ModAttributes.getAttributeValue(livingDefender, "irons_spellbooks:spell_resist");
         float hardcappedResist = 0.90f;
@@ -409,12 +431,12 @@ public class AttributeHelpers {
      * @param operation ADDITION, MULTIPLY_BASE, MULTIPLY_TOTAL
      * @return Hashmap containing data for base damage (including added modifiers), increased/decreased damage multiplier, and more/less damage multiplier.
      */
-    private static HashMap<String, Float> getElementalDataForGivenOperation(LivingEntity livingAttacker, boolean isSpell, AttributeModifier.Operation operation) {
+    private static HashMap<String, Float> getElementalDataForGivenOperation(LivingEntity livingAttacker, boolean isSpell, boolean isProjectile, AttributeModifier.Operation operation) {
 
         HashMap<String, Float> elementalData = new HashMap<>();
 
         for(String elementalAttributeName : ModAttributes.ELEMENTAL_ATTRIBUTE_NAMES) {
-            List<AttributeModifier> attributeModifiers = filterSpecificElementalAttributeModifiersByOperation(livingAttacker, elementalAttributeName, isSpell, operation);
+            List<AttributeModifier> attributeModifiers = filterSpecificElementalAttributeModifiersByOperation(livingAttacker, elementalAttributeName, isSpell, isProjectile, operation);
 
             if(attributeModifiers != null) {
 
@@ -450,29 +472,38 @@ public class AttributeHelpers {
         }
         return elementalData;
     }
-    private static List<AttributeModifier> filterSpecificElementalAttributeModifiersByOperation(LivingEntity livingAttacker, String elementalAttributeName, boolean isSpell, AttributeModifier.Operation operation) {
+    private static List<AttributeModifier> filterSpecificElementalAttributeModifiersByOperation(LivingEntity livingAttackerOrCaster, String elementalAttributeName, boolean isSpell, boolean isProjectile, AttributeModifier.Operation operation) {
         String spellOrAttack = isSpell ? "spell" : "attack";
-        //modifiers only apply to either attack or spell elemental attributes for this element, but not both.
-        Attribute eitherOrlementalDamageAttribute = ModAttributes.getAttribute(String.format("%s:%s_%s_damage", ElementalAttackDamageCompatMod.MOD_ID, elementalAttributeName, spellOrAttack));
+        String projectileOrMelee = isProjectile ? "projectile" : "melee";
 
+        //modifiers only apply to either attack or spell elemental attributes for this element, but not both.
+        Attribute eitherOrElementalDamageAttribute = ModAttributes.getAttribute(String.format("%s:%s_%s_damage", ElementalAttackDamageCompatMod.MOD_ID, elementalAttributeName, spellOrAttack));
+        //modifiers that apply to both attack and spell damage
         Attribute elementalDamageAttributeForBoth = ModAttributes.getAttribute(String.format("%s:%s_damage", ElementalAttackDamageCompatMod.MOD_ID, elementalAttributeName));
 
-        if(eitherOrlementalDamageAttribute != null && livingAttacker.getAttribute(eitherOrlementalDamageAttribute) != null
-                && elementalDamageAttributeForBoth != null && livingAttacker.getAttribute(elementalDamageAttributeForBoth) != null) {
+        Attribute eitherProjectileOrMeleeAttackDamageAttribute = ModAttributes.getAttribute(String.format("%s:%s_%s_attack_damage", ElementalAttackDamageCompatMod.MOD_ID, elementalAttributeName, projectileOrMelee));
 
-            var a = livingAttacker.getAttribute(eitherOrlementalDamageAttribute).getModifiers()
-                    .stream()
-                    .filter(attribute -> attribute.getOperation() == operation)
-                    .toList();
-            var b = livingAttacker.getAttribute(elementalDamageAttributeForBoth).getModifiers()
-                    .stream()
-                    .filter(attribute -> attribute.getOperation() == operation)
-                    .toList();
+        List<AttributeModifier> combined = null;
+        //checks if attribute is registered in Forge and if the livingAttackerOrCaster has that attribute.
+        if(eitherOrElementalDamageAttribute != null && livingAttackerOrCaster.getAttribute(eitherOrElementalDamageAttribute) != null
+                && elementalDamageAttributeForBoth != null && livingAttackerOrCaster.getAttribute(elementalDamageAttributeForBoth) != null) {
 
-            var combined = Stream.concat(a.stream(), b.stream()).toList();
-            return combined;
+            var a = filterAttributeModifiersByOperation(livingAttackerOrCaster, eitherOrElementalDamageAttribute, operation);
+            var b = filterAttributeModifiersByOperation(livingAttackerOrCaster, elementalDamageAttributeForBoth, operation);
+
+            //combined = Stream.concat(a.stream(), b.stream()).toList();
+            combined = new ArrayList<>(a);
+            combined.addAll(b);
         }
-        return null;
+
+        if(combined != null && !isSpell && eitherProjectileOrMeleeAttackDamageAttribute != null
+                && livingAttackerOrCaster.getAttribute(eitherProjectileOrMeleeAttackDamageAttribute) != null) {
+
+            var a = filterAttributeModifiersByOperation(livingAttackerOrCaster, eitherProjectileOrMeleeAttackDamageAttribute, operation);
+            combined.addAll(a);
+        }
+
+        return combined;
     }
     //other methods that could work for any attribute, not just elemental ones from this mod.
     /**

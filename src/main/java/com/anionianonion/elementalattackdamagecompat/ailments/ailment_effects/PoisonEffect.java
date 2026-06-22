@@ -4,6 +4,7 @@ import com.anionianonion.elementalattackdamagecompat.ailments.AilmentInstance;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentStackingMode;
 import com.anionianonion.elementalattackdamagecompat.ailments.DamagingAilmentEffect;
 import com.anionianonion.elementalattackdamagecompat.ailments.ModDamageSources;
+import com.anionianonion.elementalattackdamagecompat.util.AttributeHelpers;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -23,17 +24,17 @@ public class PoisonEffect extends DamagingAilmentEffect {
 
         float damage = inst.getTotalDamage() * 0.2f;
 
-        defender.hurt(ModDamageSources.poison((ServerLevel) defender.level()), damage);
+        defender.hurt(ModDamageSources.poison((ServerLevel) defender.level(), inst.attackerOrCaster), damage);
     }
 
     @Override
     public float getDurationInSeconds(LivingEntity livingAttackerOrCaster) {
-        return BASE_DURATION_IN_SECONDS;
+        return BASE_DURATION_IN_SECONDS * AttributeHelpers.getDamagingAilmentDurationMultiplier(livingAttackerOrCaster, "poison");
     }
 
     @Override
     public List<AilmentStackingMode> getStackingModes() {
-        return new ArrayList<>(List.of(AilmentStackingMode.STACKING_THEN_STRONGEST_DAMAGE));
+        return new ArrayList<>(List.of(AilmentStackingMode.STACKING_THEN_STRONGEST_DAMAGE, AilmentStackingMode.REFRESH_DURATION));
     }
 
     @Override

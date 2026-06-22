@@ -39,16 +39,13 @@ public class AilmentApplier {
 
             AilmentDataHelper.getOptional(livingDefender).ifPresent(cap -> {
                 AilmentInstance instance = new AilmentInstance(ndae, damage, effectStrength, effectDurationInTicks);
-                /*
-                if(livingDefender instanceof Mob mob) {
-                    instance.storedTarget = mob.getTarget();
-                }
-                 */
+
                 if(Config.enableDebugMode) {
                     ElementalAttackDamageCompatMod.LOGGER.info("Ailment: " + ailmentKey);
                     ElementalAttackDamageCompatMod.LOGGER.info("effect strength: " + effectStrength);
                 }
                 instance.setMaxStacks(finalMaxStacks);
+                instance.attackerOrCaster = livingAttackerOrCaster;
 
                 cap.addAilment(livingAttackerOrCaster, finalAilmentKey, instance, livingDefender);
             });
@@ -57,6 +54,7 @@ public class AilmentApplier {
             AilmentDataHelper.getOptional(livingDefender).ifPresent(cap -> {
                 AilmentInstance instance = new AilmentInstance(effect, damage, 0, effectDurationInTicks);
                 instance.setMaxStacks(finalMaxStacks);
+                instance.attackerOrCaster = livingAttackerOrCaster;
                 cap.addAilment(livingAttackerOrCaster, finalAilmentKey, instance, livingDefender);
             });
         }
@@ -104,6 +102,14 @@ public class AilmentApplier {
 
             // Apply each ailment
             for (String ailment : ailments) {
+
+                if(ailment.equals("bleed")) {
+                    System.out.println("Apply Bleed: element=" + element
+                            + ", damage=" + damage
+                            + ", physical=" + elementalData.get("physical")
+                            + ", fire=" + elementalData.get("fire"));
+
+                }
 
                 if(Config.enableDebugMode) {
                     ElementalAttackDamageCompatMod.LOGGER.info(ailment);

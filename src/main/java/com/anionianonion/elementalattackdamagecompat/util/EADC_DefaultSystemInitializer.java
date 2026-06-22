@@ -1,18 +1,19 @@
 package com.anionianonion.elementalattackdamagecompat.util;
 
-import com.anionianonion.elementalattackdamagecompat.Config;
 import com.anionianonion.elementalattackdamagecompat.ElementalAttackDamageCompatMod;
-import com.anionianonion.elementalattackdamagecompat.ModAttributes;
 import com.anionianonion.elementalattackdamagecompat.ailments.AilmentStackingMode;
 import com.anionianonion.elementalattackdamagecompat.ailments.NonDamagingAilmentEffect;
 import com.anionianonion.elementalattackdamagecompat.ailments.NonDamagingAilmentEffectBuilder;
 import com.anionianonion.elementalattackdamagecompat.ailments.ailment_effects.*;
 import com.anionianonion.elementalattackdamagecompat.api.API;
 import com.anionianonion.elementalattackdamagecompat.enchants.ModEnchantments;
+import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchant;
 import com.anionianonion.elementalattackdamagecompat.pseudo_enchants.PseudoEnchantmentHandler.*;
 import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 import java.util.ArrayList;
@@ -63,7 +64,7 @@ public class EADC_DefaultSystemInitializer {
         api.addDamagingAilmentEffect("poison", new PoisonEffect());
 
         api.createDamagingAilment("bleed");
-        //api.addDefaultAilmentToElement("physical", "bleed");
+        api.addDefaultAilmentToElement("physical", "bleed");
         api.addDamagingAilmentEffect("bleed", new BleedEffect());
 
         /// Non-default Ailments (to be used as alternatives to Ignite/Freeze/Shock)
@@ -148,32 +149,30 @@ public class EADC_DefaultSystemInitializer {
     public static void delayedInitialization() {
         API api = new API();
 
-        //Fire
-        float fireAttackDamagePerFireAspectLevel = (float) (Config.useGlobalConstantForAddingDamageFromElementalAspects ? Config.globalConstantForAddingDamageFromElementalAspects : Config.fireAttackDamagePerFireAspectLevel);
-        float igniteChancePerFireAspectLevel = (float) Config.igniteChancePerFireAspectLevel;
+        api.clearAttributizedEnchantments();
 
-        List<PseudoAttribute> fireAspectAttributes = new ArrayList<>();
-        fireAspectAttributes.add(new PseudoAttribute(ModAttributes.getAttribute(String.format("%s:fire_attack_damage", ElementalAttackDamageCompatMod.MOD_ID)), AttributeModifier.Operation.ADDITION, fireAttackDamagePerFireAspectLevel));
-        if(Config.enableIgniteChanceOnFireAspect) fireAspectAttributes.add(new PseudoAttribute(ModAttributes.getAttribute(String.format("%s:chance_to_inflict_ignite", ElementalAttackDamageCompatMod.MOD_ID)), AttributeModifier.Operation.ADDITION, igniteChancePerFireAspectLevel));
-        api.attributizeEnchantment(Enchantments.FIRE_ASPECT, "fire_aspect", fireAspectAttributes);
+        for (var entry : api.getPseudoEnchantmentsDatapackRegistry().entrySet()) {
+            ResourceLocation rl = entry.getKey();
+                String enchantmentKey = rl.toString();
+            PseudoEnchant data = entry.getValue();
+                List<ScaledPseudoAttribute> scaled = data.scaledAttributes();
+                List<UnscaledPseudoAttribute> unscaled = data.unscaledAttributes();
 
-        //Ice
-        float iceAttackDamagePerIceAspectLevel = (float) (Config.useGlobalConstantForAddingDamageFromElementalAspects ? Config.globalConstantForAddingDamageFromElementalAspects : Config.iceAttackDamagePerIceAspectLevel);
-        float freezeChancePerIceAspectLevel = (float) Config.freezeChancePerIceAspectLevel;
 
-        List<PseudoAttribute> iceAspectAttributes = new ArrayList<>();
-        iceAspectAttributes.add(new PseudoAttribute(ModAttributes.getAttribute(String.format("%s:ice_attack_damage", ElementalAttackDamageCompatMod.MOD_ID)), AttributeModifier.Operation.ADDITION, iceAttackDamagePerIceAspectLevel));
-        if(Config.enableFreezeChanceOnIceAspect) iceAspectAttributes.add(new PseudoAttribute(ModAttributes.getAttribute(String.format("%s:chance_to_inflict_freeze", ElementalAttackDamageCompatMod.MOD_ID)), AttributeModifier.Operation.ADDITION, freezeChancePerIceAspectLevel));
-        api.attributizeEnchantment(ModEnchantments.getEnchantment(String.format("%s:ice_aspect", ElementalAttackDamageCompatMod.MOD_ID)), "ice_aspect", iceAspectAttributes);
+            Enchantment toRegister = ModEnchantments.getEnchantment(enchantmentKey);
 
-        //Lightning
-        float lightningAttackDamagePerLightningAspectLevel = (float) (Config.useGlobalConstantForAddingDamageFromElementalAspects ? Config.globalConstantForAddingDamageFromElementalAspects : Config.lightningAttackDamagePerLightningAspectLevel);
-        float shockChancePerLightningAspectLevel = (float) Config.shockChancePerLightningAspectLevel;
+            if(toRegister == null) {
+                ElementalAttackDamageCompatMod.LOGGER.error("[PseudoAttributes] No enchantment found for key {}. This pseudo-enchant will be skipped.", enchantmentKey);
+                continue;
+            }
 
-        List<PseudoAttribute> lightningAspectAttributes = new ArrayList<>();
-        lightningAspectAttributes.add(new PseudoAttribute(ModAttributes.getAttribute(String.format("%s:lightning_attack_damage", ElementalAttackDamageCompatMod.MOD_ID)), AttributeModifier.Operation.ADDITION, lightningAttackDamagePerLightningAspectLevel));
-        if(Config.enableShockChanceOnLightningAspect) lightningAspectAttributes.add(new PseudoAttribute(ModAttributes.getAttribute(String.format("%s:chance_to_inflict_shock", ElementalAttackDamageCompatMod.MOD_ID)), AttributeModifier.Operation.ADDITION, shockChancePerLightningAspectLevel));
-        api.attributizeEnchantment(ModEnchantments.getEnchantment(String.format("%s:lightning_aspect", ElementalAttackDamageCompatMod.MOD_ID)), "lightning_aspect", lightningAspectAttributes);
+            api.attributizeEnchantment(toRegister,
+                    //rl.getPath(),
+                    enchantmentKey,
+                    scaled, unscaled);
+        }
+
+
 
         //Handling Apotheosis gems ourselves. Gems buff levels of enchantments, but we must take into account enchantments that we have Attributized.
         //Each gem has different effects depending on the weapon or armor, so we must specify the one we need.
