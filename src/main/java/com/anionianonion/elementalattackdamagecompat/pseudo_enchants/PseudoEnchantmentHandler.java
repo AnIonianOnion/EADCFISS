@@ -80,7 +80,16 @@ public class PseudoEnchantmentHandler {
             EnchantmentCategory.ARMOR_FEET, Set.of(EquipmentSlot.FEET)
     );
 
-    public record PseudoAttribute(
+    private static AttributeModifier.Operation getAttributeOperationFromName(String name) {
+        return switch (ModUtils.normalize(name)) {
+            case "add_value", "addition", "add" -> AttributeModifier.Operation.ADDITION;
+            case "multiply_base", "multiply_base_value" -> AttributeModifier.Operation.MULTIPLY_BASE;
+            case "multiply_total", "multiply_total_value" -> AttributeModifier.Operation.MULTIPLY_TOTAL;
+            default -> throw new IllegalArgumentException("Unknown AttributeModifier.Operation: " + name);
+        };
+    }
+
+    public record ScaledPseudoAttribute(
             Attribute attribute,
             AttributeModifier.Operation op,
             float amountPerLevel
