@@ -99,6 +99,13 @@ public class PseudoEnchantmentHandler {
 
         for (var entry : enchants.entrySet()) {
             Enchantment ench = entry.getKey();
+
+            //null checker for added safety
+            if (ench == null) {
+                ElementalAttackDamageCompatMod.LOGGER.error("[EADCFISS PseudoEnchantments] Found null enchantment on item {}", stack);
+                continue;
+            }
+
             int level = entry.getValue();
 
             if (ENCHANTMENTS_TO_STRINGS.containsKey(ench)) {
