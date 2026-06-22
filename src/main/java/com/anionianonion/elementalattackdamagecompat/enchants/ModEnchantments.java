@@ -28,21 +28,7 @@ public class ModEnchantments {
         Set<String> elementsToRegisterElementalAspectsFor = new HashSet<>(ModAttributes.ELEMENTAL_ATTRIBUTE_NAMES);
         elementsToRegisterElementalAspectsFor.remove("fire");
 
-        HashMap<String, String> elementToBowEnchantmentName = new HashMap<>();
-        //fire bow dmg enchant already exists, it's Flame.
-        elementToBowEnchantmentName.put("ice", "frost");
-        elementToBowEnchantmentName.put("lightning", "storm");
-        elementToBowEnchantmentName.put("holy", "judgement");
-        elementToBowEnchantmentName.put("ender", "rift");
-        elementToBowEnchantmentName.put("blood", "puncture");
-        elementToBowEnchantmentName.put("nature", "bloom");
-        elementToBowEnchantmentName.put("evocation", "arcane");
-        elementToBowEnchantmentName.put("eldritch", "horror");
-        elementToBowEnchantmentName.put("sound", "pulse");
-        elementToBowEnchantmentName.put("geo", "quake");
-        elementToBowEnchantmentName.put("aqua", "splash");
-        elementToBowEnchantmentName.put("technomancy", "drive");
-        elementToBowEnchantmentName.put("abyssal", "void");
+        HashMap<String, String> elementsToBowEnchantments = getElementsToBowEnchantments();
 
         for(String elementName : elementsToRegisterElementalAspectsFor) {
             //EnchantmentCategory.WEAPON, if you CTRL-Click Weapon, says it only applies to swords, which is exactly what we want similar to Fire Aspect, which also only applies to swords.
