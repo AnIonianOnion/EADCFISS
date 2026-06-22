@@ -130,5 +130,6 @@ public interface ModAttributes {
         customSchoolToResistAttributeKey.put("aqua", "traveloptics:aqua_magic_resist");
         customSchoolToResistAttributeKey.put("technomancy", "cataclysm_spellbooks:technomancy_magic_resist");
         customSchoolToResistAttributeKey.put("abyssal", "cataclysm_spellbooks:abyssal_magic_resist");
+        customSchoolToResistAttributeKey.put("physical", "minecraft:generic.armor");
     }
 }
