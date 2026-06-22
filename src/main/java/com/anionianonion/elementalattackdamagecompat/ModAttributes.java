@@ -59,6 +59,10 @@ public interface ModAttributes {
         for (String elementName : ELEMENTAL_ATTRIBUTE_NAMES) {
             ATTRIBUTES_REGISTRY.register(String.format("%s_attack_damage", elementName),
                     () -> new RangedAttribute(String.format("attribute.attack_damage.%s", elementName), 0, 0, Double.POSITIVE_INFINITY));
+            ATTRIBUTES_REGISTRY.register(String.format("%s_projectile_attack_damage", elementName),
+                    () -> new RangedAttribute(String.format("attribute.projectile_attack_damage.%s", elementName), 0, 0, Double.POSITIVE_INFINITY));
+            ATTRIBUTES_REGISTRY.register(String.format("%s_melee_attack_damage", elementName),
+                    () -> new RangedAttribute(String.format("attribute.melee_attack_damage.%s", elementName), 0, 0, Double.POSITIVE_INFINITY));
             ATTRIBUTES_REGISTRY.register(String.format("%s_spell_damage", elementName),
                     () -> new RangedAttribute(String.format("attribute.spell_damage.%s", elementName), 0, 0, Double.POSITIVE_INFINITY));
             ATTRIBUTES_REGISTRY.register(String.format("%s_damage", elementName),
