@@ -28,7 +28,7 @@ interface APIRequirements
 
     void removeAilment(String ailmentName);
 
-    void attributizeEnchantment(Enchantment enchantment, String key, List<PseudoEnchantmentHandler.PseudoAttribute> pseudoAttributes);
+    void attributizeEnchantment(Enchantment enchantment, String key, List<PseudoEnchantmentHandler.ScaledPseudoAttribute> scaledPseudoAttributes, List<PseudoEnchantmentHandler.UnscaledPseudoAttribute> unscaledPseudoAttributes);
 
     void registerNewApotheosisGemEnchantmentBuff(String gemNamespaceAndPath, LootCategory lootCategory, Enchantment enchantment, Function<String, Short> levelsToBuffFunctionBasedOnRarity);
 }
