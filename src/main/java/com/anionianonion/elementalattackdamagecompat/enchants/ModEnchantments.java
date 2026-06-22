@@ -84,6 +84,25 @@ public class ModEnchantments {
         ENCHANTS.register(eventBus);
     }
 
+    private static @NotNull HashMap<String, String> getElementsToBowEnchantments() {
+        HashMap<String, String> elementToBowEnchantmentName = new HashMap<>();
+        //fire bow dmg enchant already exists, it's Flame.
+        elementToBowEnchantmentName.put("ice", "frost");
+        elementToBowEnchantmentName.put("lightning", "storm");
+        elementToBowEnchantmentName.put("holy", "judgement");
+        elementToBowEnchantmentName.put("ender", "rift");
+        elementToBowEnchantmentName.put("blood", "puncture");
+        elementToBowEnchantmentName.put("nature", "bloom");
+        elementToBowEnchantmentName.put("evocation", "arcane");
+        elementToBowEnchantmentName.put("eldritch", "horror");
+        elementToBowEnchantmentName.put("sound", "pulse");
+        elementToBowEnchantmentName.put("geo", "quake");
+        elementToBowEnchantmentName.put("aqua", "splash");
+        elementToBowEnchantmentName.put("technomancy", "drive");
+        elementToBowEnchantmentName.put("abyssal", "void");
+        return elementToBowEnchantmentName;
+    }
+
     public static Enchantment getEnchantment(String key) {
         ResourceLocation enchantmentKey = ResourceLocation.tryParse(key);
         if (enchantmentKey == null) return null;
