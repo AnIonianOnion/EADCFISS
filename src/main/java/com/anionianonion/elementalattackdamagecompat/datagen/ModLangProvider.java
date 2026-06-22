@@ -47,6 +47,12 @@ public class ModLangProvider extends LanguageProvider {
             add(String.format("attribute.attack_damage.%s", schoolId), String.format("%s Damage to Attacks", schoolDisplayName));
             add(String.format("attribute.attack_damage.%s.desc", schoolId), descriptionIncomplete);
 
+            add(String.format("attribute.melee_attack_damage.%s", schoolId), String.format("%s Damage to Melee Attacks", schoolDisplayName));
+            add(String.format("attribute.melee_attack_damage.%s.desc", schoolId), descriptionIncomplete);
+
+            add(String.format("attribute.projectile_attack_damage.%s", schoolId), String.format("%s Damage to Projectile Attacks", schoolDisplayName));
+            add(String.format("attribute.projectile_attack_damage.%s.desc", schoolId), descriptionIncomplete);
+
             add(String.format("attribute.spell_damage.%s", schoolId), String.format("%s Damage to Spells", schoolDisplayName));
             add(String.format("attribute.spell_damage.%s.desc", schoolId), descriptionIncomplete);
 
