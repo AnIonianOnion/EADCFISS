@@ -99,5 +99,10 @@ public class ModLangProvider extends LanguageProvider {
         add("attribute.name.generic.attack_damage", "Physical Damage to Attacks");
         add("tooltip.enchantment_level_bonus.format", "%s %s");
         add("tooltip.enchantment_level_bonus.format.original_plus_bonus", "(%s + %s)");
+
+        //victim is %1$s, killer is %2%s
+        add("death.attack.ignite", "%2$s burned %1$s to death.");
+        add("death.attack.bleed", "%1$s bled out to death after being injured by %2$s.");
+        add("death.attack.poison", "%1$s was a fatal victim of %2$s's poisoning.");
     }
 }
